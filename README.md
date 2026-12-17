@@ -1,0 +1,3 @@
+# mini-bank
+
+A small bank (accounts, deposits, transfers) with a Go backend and a React frontend. It is the test track for [software-factory](https://github.com/trungdq2295/software-factory): the factory grows this codebase one ticket at a time.
