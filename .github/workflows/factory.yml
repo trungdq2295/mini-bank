@@ -1,0 +1,28 @@
+name: factory
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  factory:
+    if: >-
+      github.event.label.name == 'factory' &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.event.sender.login == github.repository_owner
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    # factory_ref must be the same SHA as the uses: pin.
+    uses: trungdq2295/software-factory/.github/workflows/factory.yml@70e44e17e97677d0ab987b4f89dfac91441b3cbe
+    with:
+      factory_ref: 70e44e17e97677d0ab987b4f89dfac91441b3cbe
+      start: docker compose up -d --build --wait
+      base_url: http://localhost:8080
+      ci_workflow: ci.yml
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
