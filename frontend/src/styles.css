@@ -1,0 +1,153 @@
+:root {
+  --bg: #f4f6f8;
+  --text: #0f172a;
+  --muted: #64748b;
+  --sidebar: #101827;
+  --sidebar-hover: #1e293b;
+  --sidebar-text: #94a3b8;
+  --accent: #0f766e;
+  --accent-dark: #115e59;
+  --danger-bg: #fef2f2;
+  --danger: #b91c1c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.layout {
+  min-height: 100vh;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.sidebar {
+  flex: 0 0 240px;
+  background: var(--sidebar);
+  padding: 26px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--accent);
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.navlink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  color: var(--sidebar-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.navlink.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.navlink.disabled {
+  cursor: default;
+}
+
+.soon {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid #334155;
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 30px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.alert {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.balance-card {
+  padding: 28px;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(180deg, var(--accent) 0%, var(--accent-dark) 100%);
+}
+
+.balance-label {
+  font-size: 13px;
+  color: #a7f3d8;
+}
+
+.balance-amount {
+  font-size: 42px;
+  font-weight: 700;
+  margin: 8px 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.balance-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+  color: #d1fae5;
+}
+
+@media (max-width: 640px) {
+  .sidebar {
+    flex-basis: 100%;
+  }
+  .main {
+    padding: 24px 16px;
+  }
+}
