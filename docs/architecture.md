@@ -1,0 +1,39 @@
+# Architecture
+
+Monorepo with a Go backend, a React frontend and Postgres.
+
+```
+browser ──► frontend (Vite, :4173) ──/api/*──► backend (Go, :8080) ──► Postgres
+```
+
+## Backend (`backend/`)
+
+- `main.go`: reads `DATABASE_URL` and `PORT`, runs the schema migration, starts the HTTP server.
+- `internal/bank`: the `Store` (Postgres via pgx) and the `Account` type. All SQL lives here.
+- `internal/api`: HTTP handlers. Validates input, calls the store, writes JSON.
+
+Endpoints:
+
+| Method | Path | Result |
+|--------|------|--------|
+| GET | `/healthz` | 200 `{"status":"ok"}`, or 503 when the database is unreachable |
+| POST | `/accounts` | body `{"owner":"an"}`, 201 with the new account (balance 0) |
+| GET | `/accounts/{id}` | 200 with the account, 400 for a bad id, 404 when missing |
+
+Errors are always `{"error":"..."}`.
+
+## Money
+
+Amounts are whole numbers of VND in `BIGINT`. Never use floats for money.
+
+## Frontend (`frontend/`)
+
+- One page: Overview. Shows the account from `?account=<id>` (default 1).
+- Calls the backend through `/api`, which Vite proxies to `API_URL` (default `http://localhost:8080`).
+- Design: see [design.md](design.md).
+
+## Tests
+
+- Backend: `internal/api` tests run against a real Postgres from `TEST_DATABASE_URL`, and fail if it is not set.
+- Frontend: Vitest with Testing Library, `fetch` mocked.
+- CI (`.github/workflows/ci.yml`) runs both on every PR.
