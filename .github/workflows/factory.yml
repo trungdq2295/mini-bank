@@ -18,9 +18,9 @@ jobs:
       issues: write
       actions: write
     # factory_ref must be the same SHA as the uses: pin.
-    uses: trungdq2295/software-factory/.github/workflows/factory.yml@70e44e17e97677d0ab987b4f89dfac91441b3cbe
+    uses: trungdq2295/software-factory/.github/workflows/factory.yml@91ad75ab8a4d188382a41839b89f1a5c025d1511
     with:
-      factory_ref: 70e44e17e97677d0ab987b4f89dfac91441b3cbe
+      factory_ref: 91ad75ab8a4d188382a41839b89f1a5c025d1511
       start: docker compose up -d --build --wait
       base_url: http://localhost:8080
       ci_workflow: ci.yml
