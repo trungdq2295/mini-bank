@@ -146,3 +146,34 @@ func TestGetAccountNotFound(t *testing.T) {
 		t.Fatalf("got %d %v, want 404 with error", status, body)
 	}
 }
+
+func TestDeposit(t *testing.T) {
+	srv := newTestServer(t)
+	do(t, srv, "POST", "/accounts", `{"owner":"an"}`)
+	cases := []struct {
+		path, body string
+		status     int
+		balance    float64
+	}{
+		{"/accounts/1/deposits", `{"amount":100}`, 201, 100},
+		{"/accounts/1/deposits", `{"amount":50}`, 201, 150},
+		{"/accounts/1/deposits", `{"amount":0}`, 400, 0},
+		{"/accounts/1/deposits", `{"amount":-5}`, 400, 0},
+		{"/accounts/1/deposits", `{"amount":1.5}`, 400, 0},
+		{"/accounts/1/deposits", `{}`, 400, 0},
+		{"/accounts/99/deposits", `{"amount":100}`, 404, 0},
+	}
+	for _, c := range cases {
+		status, out := do(t, srv, "POST", c.path, c.body)
+		if status != c.status {
+			t.Fatalf("%s %s: status %d, want %d", c.path, c.body, status, c.status)
+		}
+		if status == 201 && out["balance"] != c.balance {
+			t.Fatalf("%s: balance %v, want %v", c.body, out["balance"], c.balance)
+		}
+	}
+	_, out := do(t, srv, "GET", "/accounts/1", "")
+	if out["balance"] != float64(150) {
+		t.Fatalf("balance %v, want 150", out["balance"])
+	}
+}

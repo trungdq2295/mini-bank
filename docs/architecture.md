@@ -19,6 +19,7 @@ Endpoints:
 | GET | `/healthz` | 200 `{"status":"ok"}`, or 503 when the database is unreachable |
 | POST | `/accounts` | body `{"owner":"an"}`, 201 with the new account (balance 0) |
 | GET | `/accounts/{id}` | 200 with the account, 400 for a bad id, 404 when missing |
+| POST | `/accounts/{id}/deposits` | body `{"amount":100}` (whole VND, > 0), 201 with the updated account, 400 for a bad id or amount, 404 when missing |
 
 Errors are always `{"error":"..."}`.
 
