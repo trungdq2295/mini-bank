@@ -8,6 +8,7 @@ docker compose up -d --build
 
 - Frontend: http://localhost:4173
 - Backend: http://localhost:8080/healthz
+- Billing: http://localhost:8081/healthz
 
 Create an account to see it on the Overview page:
 

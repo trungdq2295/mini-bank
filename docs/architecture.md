@@ -30,6 +30,10 @@ Endpoints:
 
 Errors are always `{"error":"..."}`.
 
+## Billing (`billing/`)
+
+A separate Go module with the same layout as `backend/`, running on :8081. It uses its own `billing` database in the same Postgres (created on startup if missing) and never reads the bank's tables. For now it only serves `GET /healthz` (200 `{"status":"ok"}`, or 503 when the database is unreachable).
+
 ## Money
 
 Amounts are whole numbers of VND in `BIGINT`. Never use floats for money.
