@@ -18,6 +18,7 @@ Scenario: deposit adds to the balance
 | Then NAME's balance is ₫N | NAME's balance is exactly N |
 | When NAME withdraws ₫N | Withdraws N from NAME's account (POST /accounts/ID/withdrawals with {"amount": N}). A refusal is fine here, the next lines decide |
 | Then the deposit is refused / Then the withdrawal is refused | The last deposit or withdrawal was rejected as invalid (400 or 422). A missing endpoint (404) does not count |
+| Then the billing service is healthy | GET /healthz on billing (BILLING_URL, default http://localhost:8081) returns 200 within 30 s |
 | Then every main package in "DIR" is under "CMD" | Every entry point (package main) in DIR sits under CMD, and there is at least one |
 | Then only packages under "DIR" import "PATH" | No package outside DIR imports PATH or anything below it. DIR must contain a package |
 | Then package "DIR" imports only the standard library | DIR and the packages below it import nothing outside the Go standard library. DIR must exist |
