@@ -26,6 +26,7 @@ Endpoints:
 | POST | `/accounts` | body `{"owner":"an"}`, 201 with the new account (balance 0) |
 | GET | `/accounts/{id}` | 200 with the account, 400 for a bad id, 404 when missing |
 | POST | `/accounts/{id}/deposits` | body `{"amount":50}`, 201 with the updated account. 400 when the amount is missing, not a whole number or not above 0 (or the id is bad), 404 when the account is missing |
+| POST | `/accounts/{id}/withdrawals` | body `{"amount":30}`, 201 with the updated account. 400 when the amount is missing, not a whole number or not above 0 (or the id is bad), 404 when the account is missing, 422 when the amount is more than the balance |
 
 Errors are always `{"error":"..."}`.
 

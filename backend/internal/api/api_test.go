@@ -168,3 +168,28 @@ func TestDeposit(t *testing.T) {
 		t.Fatalf("balance %v", out["balance"])
 	}
 }
+
+func TestWithdraw(t *testing.T) {
+	srv := newTestServer(t)
+	do(t, srv, "POST", "/accounts", `{"owner":"an"}`)
+	do(t, srv, "POST", "/accounts/1/deposits", `{"amount":100}`)
+	code, out := do(t, srv, "POST", "/accounts/1/withdrawals", `{"amount":30}`)
+	if code != http.StatusCreated || out["balance"] != float64(70) {
+		t.Fatalf("got %d %v", code, out)
+	}
+	for _, body := range []string{`{"amount":0}`, `{"amount":-5}`, `{"amount":1.5}`, `{}`} {
+		if code, _ := do(t, srv, "POST", "/accounts/1/withdrawals", body); code != http.StatusBadRequest {
+			t.Errorf("%s: got %d, want 400", body, code)
+		}
+	}
+	if code, _ := do(t, srv, "POST", "/accounts/1/withdrawals", `{"amount":71}`); code != http.StatusUnprocessableEntity {
+		t.Errorf("too large: got %d, want 422", code)
+	}
+	if code, _ := do(t, srv, "POST", "/accounts/99/withdrawals", `{"amount":5}`); code != http.StatusNotFound {
+		t.Errorf("missing account: got %d", code)
+	}
+	_, out = do(t, srv, "GET", "/accounts/1", "")
+	if out["balance"] != float64(70) {
+		t.Fatalf("balance %v", out["balance"])
+	}
+}

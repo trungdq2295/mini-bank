@@ -10,3 +10,5 @@ type Account struct {
 }
 
 var ErrNotFound = errors.New("account not found")
+
+var ErrInsufficientFunds = errors.New("insufficient funds")

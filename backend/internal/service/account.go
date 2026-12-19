@@ -13,6 +13,7 @@ type Repository interface {
 	CreateAccount(ctx context.Context, owner string) (domain.Account, error)
 	GetAccount(ctx context.Context, id int64) (domain.Account, error)
 	Deposit(ctx context.Context, id, amount int64) (domain.Account, error)
+	Withdraw(ctx context.Context, id, amount int64) (domain.Account, error)
 }
 
 type Service struct {
@@ -38,4 +39,9 @@ func (s *Service) GetAccount(ctx context.Context, id int64) (domain.Account, err
 // Deposit adds amount (whole VND, > 0) to the account and returns the updated account.
 func (s *Service) Deposit(ctx context.Context, id, amount int64) (domain.Account, error) {
 	return s.repo.Deposit(ctx, id, amount)
+}
+
+// Withdraw subtracts amount (whole VND, > 0) from the account. It fails with ErrInsufficientFunds when the balance is too low.
+func (s *Service) Withdraw(ctx context.Context, id, amount int64) (domain.Account, error) {
+	return s.repo.Withdraw(ctx, id, amount)
 }
