@@ -21,6 +21,7 @@ func NewHandler(store *bank.Store) http.Handler {
 	mux.HandleFunc("GET /healthz", h.healthz)
 	mux.HandleFunc("POST /accounts", h.createAccount)
 	mux.HandleFunc("GET /accounts/{id}", h.getAccount)
+	mux.HandleFunc("POST /accounts/{id}/deposits", h.deposit)
 	return mux
 }
 
@@ -72,6 +73,41 @@ func (h *handler) getAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, account)
+}
+
+func (h *handler) deposit(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid account id")
+		return
+	}
+	var req struct {
+		Amount json.Number `json:"amount"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	amount, err := strconv.ParseInt(req.Amount.String(), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "amount must be a whole number of VND")
+		return
+	}
+	if amount <= 0 {
+		writeError(w, http.StatusBadRequest, "amount must be greater than 0")
+		return
+	}
+	account, err := h.store.Deposit(r.Context(), id, amount)
+	if errors.Is(err, bank.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "account not found")
+		return
+	}
+	if err != nil {
+		slog.Error("deposit failed", "id", id, "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	writeJSON(w, http.StatusCreated, account)
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {
