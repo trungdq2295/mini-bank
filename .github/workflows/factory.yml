@@ -13,17 +13,16 @@ jobs:
       github.event.issue.user.login == github.repository_owner &&
       github.event.sender.login == github.repository_owner
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
       issues: write
-      actions: write
     # factory_ref must be the same SHA as the uses: pin.
-    uses: trungdq2295/software-factory/.github/workflows/factory.yml@2460c8ef6460015cfbd368c33179625266bc4d56
+    uses: trungdq2295/software-factory/.github/workflows/factory.yml@a5d72f8df8dcf66ac46b88cb960fd10c457967fd
     with:
-      factory_ref: 2460c8ef6460015cfbd368c33179625266bc4d56
+      factory_ref: a5d72f8df8dcf66ac46b88cb960fd10c457967fd
       start: docker compose up -d --build --wait
       base_url: http://localhost:8080
-      ci_workflow: ci.yml
+      app_client_id: Iv23liSPHk31wDHNQPE7
       agent: gemini
     secrets:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
