@@ -16,9 +16,9 @@ jobs:
       contents: read
       issues: write
     # factory_ref must be the same SHA as the uses: pin.
-    uses: trungdq2295/software-factory/.github/workflows/factory.yml@a5d72f8df8dcf66ac46b88cb960fd10c457967fd
+    uses: trungdq2295/software-factory/.github/workflows/factory.yml@e159c1ed40008015b3749b3e9cd2b66e9387d45e
     with:
-      factory_ref: a5d72f8df8dcf66ac46b88cb960fd10c457967fd
+      factory_ref: e159c1ed40008015b3749b3e9cd2b66e9387d45e
       start: docker compose up -d --build --wait
       base_url: http://localhost:8080
       app_client_id: Iv23liSPHk31wDHNQPE7
