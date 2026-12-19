@@ -8,9 +8,13 @@ browser ──► frontend (Vite, :4173) ──/api/*──► backend (Go, :808
 
 ## Backend (`backend/`)
 
-- `main.go`: reads `DATABASE_URL` and `PORT`, runs the schema migration, starts the HTTP server.
-- `internal/bank`: the `Store` (Postgres via pgx) and the `Account` type. All SQL lives here.
-- `internal/api`: HTTP handlers. Validates input, calls the store, writes JSON.
+Clean architecture, all under `internal/` so nothing outside the backend can import it. Dependencies point inward: adapters → use cases → domain.
+
+- `main.go`: reads `DATABASE_URL` and `PORT`, runs the schema migration, wires the layers, starts the HTTP server.
+- `internal/domain`: `Account`, the domain errors and the deposit rule (amount above 0). Imports nothing from the app.
+- `internal/usecase`: `Bank` operations (create/get account, deposit, health) and the `Repository` port they need.
+- `internal/adapter/postgres`: implements `Repository` with pgx. All SQL lives here.
+- `internal/adapter/httpapi`: HTTP handlers. Parses requests, calls use cases, maps domain errors to status codes, writes JSON.
 
 Endpoints:
 
@@ -35,6 +39,6 @@ Amounts are whole numbers of VND in `BIGINT`. Never use floats for money.
 
 ## Tests
 
-- Backend: `internal/api` tests run against a real Postgres from `TEST_DATABASE_URL`, and fail if it is not set.
+- Backend: `internal/adapter/httpapi` tests run against a real Postgres from `TEST_DATABASE_URL`, and fail if it is not set.
 - Frontend: Vitest with Testing Library, `fetch` mocked.
 - CI (`.github/workflows/ci.yml`) runs both on every PR.

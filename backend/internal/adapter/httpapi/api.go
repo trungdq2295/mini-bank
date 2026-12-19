@@ -1,4 +1,4 @@
-package api
+package httpapi
 
 import (
 	"encoding/json"
@@ -6,17 +6,17 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
-	"strings"
 
-	"github.com/trungdq2295/mini-bank/backend/internal/bank"
+	"github.com/trungdq2295/mini-bank/backend/internal/domain"
+	"github.com/trungdq2295/mini-bank/backend/internal/usecase"
 )
 
 type handler struct {
-	store *bank.Store
+	bank *usecase.Bank
 }
 
-func NewHandler(store *bank.Store) http.Handler {
-	h := &handler{store: store}
+func NewHandler(bank *usecase.Bank) http.Handler {
+	h := &handler{bank: bank}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", h.healthz)
 	mux.HandleFunc("POST /accounts", h.createAccount)
@@ -26,7 +26,7 @@ func NewHandler(store *bank.Store) http.Handler {
 }
 
 func (h *handler) healthz(w http.ResponseWriter, r *http.Request) {
-	if err := h.store.Ping(r.Context()); err != nil {
+	if err := h.bank.Health(r.Context()); err != nil {
 		slog.Error("healthz: database ping failed", "err", err)
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
 		return
@@ -42,12 +42,11 @@ func (h *handler) createAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	owner := strings.TrimSpace(req.Owner)
-	if owner == "" {
-		writeError(w, http.StatusBadRequest, "owner is required")
+	account, err := h.bank.CreateAccount(r.Context(), req.Owner)
+	if errors.Is(err, domain.ErrOwnerRequired) {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	account, err := h.store.CreateAccount(r.Context(), owner)
 	if err != nil {
 		slog.Error("create account failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
@@ -62,8 +61,8 @@ func (h *handler) getAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid account id")
 		return
 	}
-	account, err := h.store.GetAccount(r.Context(), id)
-	if errors.Is(err, bank.ErrNotFound) {
+	account, err := h.bank.GetAccount(r.Context(), id)
+	if errors.Is(err, domain.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "account not found")
 		return
 	}
@@ -93,12 +92,12 @@ func (h *handler) deposit(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "amount must be a whole number of VND")
 		return
 	}
-	if amount <= 0 {
-		writeError(w, http.StatusBadRequest, "amount must be greater than 0")
+	account, err := h.bank.Deposit(r.Context(), id, amount)
+	if errors.Is(err, domain.ErrInvalidAmount) {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	account, err := h.store.Deposit(r.Context(), id, amount)
-	if errors.Is(err, bank.ErrNotFound) {
+	if errors.Is(err, domain.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "account not found")
 		return
 	}

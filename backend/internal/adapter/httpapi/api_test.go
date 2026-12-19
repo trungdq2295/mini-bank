@@ -1,4 +1,4 @@
-package api
+package httpapi
 
 import (
 	"context"
@@ -10,7 +10,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/trungdq2295/mini-bank/backend/internal/bank"
+	"github.com/trungdq2295/mini-bank/backend/internal/adapter/postgres"
+	"github.com/trungdq2295/mini-bank/backend/internal/usecase"
 )
 
 func newTestPool(t *testing.T) *pgxpool.Pool {
@@ -23,7 +24,7 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	store := bank.NewStore(pool)
+	store := postgres.NewStore(pool)
 	if err := store.Migrate(context.Background()); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
@@ -36,7 +37,7 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 func newTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	pool := newTestPool(t)
-	srv := httptest.NewServer(NewHandler(bank.NewStore(pool)))
+	srv := httptest.NewServer(NewHandler(usecase.NewBank(postgres.NewStore(pool))))
 	t.Cleanup(func() {
 		srv.Close()
 		pool.Close()
@@ -72,7 +73,7 @@ func TestHealthzOK(t *testing.T) {
 
 func TestHealthzDatabaseDown(t *testing.T) {
 	pool := newTestPool(t)
-	srv := httptest.NewServer(NewHandler(bank.NewStore(pool)))
+	srv := httptest.NewServer(NewHandler(usecase.NewBank(postgres.NewStore(pool))))
 	defer srv.Close()
 	pool.Close()
 

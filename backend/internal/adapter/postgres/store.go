@@ -1,4 +1,4 @@
-package bank
+package postgres
 
 import (
 	"context"
@@ -6,15 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/trungdq2295/mini-bank/backend/internal/domain"
 )
-
-type Account struct {
-	ID      int64  `json:"id"`
-	Owner   string `json:"owner"`
-	Balance int64  `json:"balance"`
-}
-
-var ErrNotFound = errors.New("account not found")
 
 type Store struct {
 	pool *pgxpool.Pool
@@ -41,33 +34,33 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.pool.Ping(ctx)
 }
 
-func (s *Store) CreateAccount(ctx context.Context, owner string) (Account, error) {
-	a := Account{Owner: owner}
+func (s *Store) CreateAccount(ctx context.Context, owner string) (domain.Account, error) {
+	a := domain.Account{Owner: owner}
 	err := s.pool.QueryRow(ctx,
 		`INSERT INTO accounts (owner) VALUES ($1) RETURNING id, balance`, owner,
 	).Scan(&a.ID, &a.Balance)
 	return a, err
 }
 
-func (s *Store) GetAccount(ctx context.Context, id int64) (Account, error) {
-	var a Account
+func (s *Store) GetAccount(ctx context.Context, id int64) (domain.Account, error) {
+	var a domain.Account
 	err := s.pool.QueryRow(ctx,
 		`SELECT id, owner, balance FROM accounts WHERE id = $1`, id,
 	).Scan(&a.ID, &a.Owner, &a.Balance)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Account{}, ErrNotFound
+		return domain.Account{}, domain.ErrNotFound
 	}
 	return a, err
 }
 
 // Deposit adds amount (whole VND, > 0) to the account and returns the updated account.
-func (s *Store) Deposit(ctx context.Context, id, amount int64) (Account, error) {
-	var a Account
+func (s *Store) Deposit(ctx context.Context, id, amount int64) (domain.Account, error) {
+	var a domain.Account
 	err := s.pool.QueryRow(ctx,
 		`UPDATE accounts SET balance = balance + $2 WHERE id = $1 RETURNING id, owner, balance`, id, amount,
 	).Scan(&a.ID, &a.Owner, &a.Balance)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Account{}, ErrNotFound
+		return domain.Account{}, domain.ErrNotFound
 	}
 	return a, err
 }

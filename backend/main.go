@@ -7,8 +7,9 @@ import (
 	"os"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/trungdq2295/mini-bank/backend/internal/api"
-	"github.com/trungdq2295/mini-bank/backend/internal/bank"
+	"github.com/trungdq2295/mini-bank/backend/internal/adapter/httpapi"
+	"github.com/trungdq2295/mini-bank/backend/internal/adapter/postgres"
+	"github.com/trungdq2295/mini-bank/backend/internal/usecase"
 )
 
 func main() {
@@ -30,14 +31,14 @@ func main() {
 	}
 	defer pool.Close()
 
-	store := bank.NewStore(pool)
+	store := postgres.NewStore(pool)
 	if err := store.Migrate(ctx); err != nil {
 		slog.Error("migrate", "err", err)
 		os.Exit(1)
 	}
 
 	slog.Info("listening", "port", port)
-	if err := http.ListenAndServe(":"+port, api.NewHandler(store)); err != nil {
+	if err := http.ListenAndServe(":"+port, httpapi.NewHandler(usecase.NewBank(store))); err != nil {
 		slog.Error("server stopped", "err", err)
 		os.Exit(1)
 	}
