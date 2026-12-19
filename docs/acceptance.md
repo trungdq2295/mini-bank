@@ -17,6 +17,11 @@ Scenario: deposit adds to the balance
 | When NAME deposits ₫N | Deposits N into NAME's account. A refusal is fine here, the next lines decide |
 | Then NAME's balance is ₫N | NAME's balance is exactly N |
 | Then the deposit is refused | The last deposit was rejected as invalid (400 or 422). A missing endpoint (404) does not count |
+| Then every main package in "DIR" is under "CMD" | Every entry point (package main) in DIR sits under CMD, and there is at least one |
+| Then only packages under "DIR" import "PATH" | No package outside DIR imports PATH or anything below it. DIR must contain a package |
+| Then package "DIR" imports only the standard library | DIR and the packages below it import nothing outside the Go standard library. DIR must exist |
+
+The last three read the code with `go list` and do not need the app. DIR is relative to the repo root, for example `backend/internal/domain`. Imports in test files are not checked.
 
 Amounts are whole VND. Commas are allowed: ₫1,000,000. **And** and **But** can replace Given, When or Then.
 
