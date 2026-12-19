@@ -25,11 +25,19 @@ type Bank interface {
 type Service struct {
 	repo  Repository
 	bank  Bank
-	locks sync.Map // account and key -> *sync.Mutex, serialises payments that share a key
+	mu    sync.Mutex
+	locks map[string]*keyLock // account and key -> lock, serialises payments that share a key
+}
+
+// keyLock is a lock that can be abandoned by a cancelled context. refs counts the
+// requests that hold or wait for it; the lock leaves the map when refs drops to 0.
+type keyLock struct {
+	ch   chan struct{}
+	refs int
 }
 
 func New(repo Repository, bank Bank) *Service {
-	return &Service{repo: repo, bank: bank}
+	return &Service{repo: repo, bank: bank, locks: map[string]*keyLock{}}
 }
 
 func (s *Service) Ping(ctx context.Context) error {
@@ -49,9 +57,11 @@ func (s *Service) Pay(ctx context.Context, accountID, amount int64, key string) 
 		}
 		return s.repo.SavePayment(ctx, domain.Payment{AccountID: accountID, Amount: amount})
 	}
-	mu, _ := s.locks.LoadOrStore(fmt.Sprintf("%d/%s", accountID, key), &sync.Mutex{})
-	mu.(*sync.Mutex).Lock()
-	defer mu.(*sync.Mutex).Unlock()
+	release, err := s.lock(ctx, fmt.Sprintf("%d/%s", accountID, key))
+	if err != nil {
+		return domain.Payment{}, err
+	}
+	defer release()
 	if p, ok, err := s.repo.FindPaymentByKey(ctx, accountID, key); err != nil {
 		return domain.Payment{}, err
 	} else if ok {
@@ -61,4 +71,31 @@ func (s *Service) Pay(ctx context.Context, accountID, amount int64, key string) 
 		return domain.Payment{}, err
 	}
 	return s.repo.SavePaymentWithKey(ctx, domain.Payment{AccountID: accountID, Amount: amount}, key)
+}
+
+// lock waits for the lock of name, or for ctx to be cancelled. The returned
+// function releases it and removes it from the map when nobody else uses it.
+func (s *Service) lock(ctx context.Context, name string) (func(), error) {
+	s.mu.Lock()
+	l, ok := s.locks[name]
+	if !ok {
+		l = &keyLock{ch: make(chan struct{}, 1)}
+		s.locks[name] = l
+	}
+	l.refs++
+	s.mu.Unlock()
+	drop := func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if l.refs--; l.refs == 0 {
+			delete(s.locks, name)
+		}
+	}
+	select {
+	case l.ch <- struct{}{}:
+		return func() { <-l.ch; drop() }, nil
+	case <-ctx.Done():
+		drop()
+		return nil, ctx.Err()
+	}
 }
