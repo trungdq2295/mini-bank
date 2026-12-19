@@ -18,11 +18,11 @@ jobs:
       issues: write
       actions: write
     # factory_ref must be the same SHA as the uses: pin.
-    uses: trungdq2295/software-factory/.github/workflows/factory.yml@91ad75ab8a4d188382a41839b89f1a5c025d1511
+    uses: trungdq2295/software-factory/.github/workflows/factory.yml@575b8d47dba0de687232118a66652c1322fbcb74
     with:
-      factory_ref: 91ad75ab8a4d188382a41839b89f1a5c025d1511
+      factory_ref: 575b8d47dba0de687232118a66652c1322fbcb74
       start: docker compose up -d --build --wait
       base_url: http://localhost:8080
       ci_workflow: ci.yml
     secrets:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
