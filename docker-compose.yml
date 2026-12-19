@@ -23,6 +23,17 @@ services:
       postgres:
         condition: service_healthy
 
+  billing:
+    build: ./billing
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/billing
+      PORT: "8081"
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   frontend:
     build: ./frontend
     environment:
