@@ -18,11 +18,12 @@ jobs:
       issues: write
       actions: write
     # factory_ref must be the same SHA as the uses: pin.
-    uses: trungdq2295/software-factory/.github/workflows/factory.yml@575b8d47dba0de687232118a66652c1322fbcb74
+    uses: trungdq2295/software-factory/.github/workflows/factory.yml@2460c8ef6460015cfbd368c33179625266bc4d56
     with:
-      factory_ref: 575b8d47dba0de687232118a66652c1322fbcb74
+      factory_ref: 2460c8ef6460015cfbd368c33179625266bc4d56
       start: docker compose up -d --build --wait
       base_url: http://localhost:8080
       ci_workflow: ci.yml
+      agent: gemini
     secrets:
-      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
