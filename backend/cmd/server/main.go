@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/trungdq2295/mini-bank/backend/internal/api"
-	"github.com/trungdq2295/mini-bank/backend/internal/bank"
+	"github.com/trungdq2295/mini-bank/backend/internal/repository"
+	"github.com/trungdq2295/mini-bank/backend/internal/service"
 )
 
 func main() {
@@ -23,21 +23,20 @@ func main() {
 	}
 
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, dbURL)
+	store, err := repository.Open(ctx, dbURL)
 	if err != nil {
 		slog.Error("connect to database", "err", err)
 		os.Exit(1)
 	}
-	defer pool.Close()
+	defer store.Close()
 
-	store := bank.NewStore(pool)
 	if err := store.Migrate(ctx); err != nil {
 		slog.Error("migrate", "err", err)
 		os.Exit(1)
 	}
 
 	slog.Info("listening", "port", port)
-	if err := http.ListenAndServe(":"+port, api.NewHandler(store)); err != nil {
+	if err := http.ListenAndServe(":"+port, api.NewHandler(service.New(store))); err != nil {
 		slog.Error("server stopped", "err", err)
 		os.Exit(1)
 	}

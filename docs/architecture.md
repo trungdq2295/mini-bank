@@ -8,9 +8,15 @@ browser ──► frontend (Vite, :4173) ──/api/*──► backend (Go, :808
 
 ## Backend (`backend/`)
 
-- `main.go`: reads `DATABASE_URL` and `PORT`, runs the schema migration, starts the HTTP server.
-- `internal/bank`: the `Store` (Postgres via pgx) and the `Account` type. All SQL lives here.
-- `internal/api`: HTTP handlers. Validates input, calls the store, writes JSON.
+Clean architecture; dependencies point inward (`api` → `service` → `domain`, `repository` → `domain`).
+
+- `cmd/server/main.go`: the only entry point. Reads `DATABASE_URL` and `PORT`, runs the schema migration, wires the layers, starts the HTTP server.
+- `internal/domain`: `Account` and domain errors. Standard library only.
+- `internal/service`: use cases, and the `Repository` interface they need.
+- `internal/repository`: the Postgres implementation (pgx). All SQL lives here, and only this package imports pgx.
+- `internal/api`: HTTP handlers. Validates input, calls the service, writes JSON.
+
+New external dependency: add a package next to `repository`. New feature: domain type, service method, repository method, handler.
 
 Endpoints:
 
