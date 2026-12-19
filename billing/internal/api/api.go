@@ -47,7 +47,7 @@ func (h *handler) pay(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "account_id and amount must be whole numbers above 0"})
 		return
 	}
-	payment, err := h.svc.Pay(r.Context(), accountID, amount)
+	payment, err := h.svc.Pay(r.Context(), accountID, amount, r.Header.Get("Idempotency-Key"))
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "account not found"})
