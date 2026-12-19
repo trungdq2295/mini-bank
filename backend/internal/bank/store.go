@@ -59,3 +59,15 @@ func (s *Store) GetAccount(ctx context.Context, id int64) (Account, error) {
 	}
 	return a, err
 }
+
+// Deposit adds amount (whole VND, > 0) to the account and returns the updated account.
+func (s *Store) Deposit(ctx context.Context, id, amount int64) (Account, error) {
+	var a Account
+	err := s.pool.QueryRow(ctx,
+		`UPDATE accounts SET balance = balance + $2 WHERE id = $1 RETURNING id, owner, balance`, id, amount,
+	).Scan(&a.ID, &a.Owner, &a.Balance)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Account{}, ErrNotFound
+	}
+	return a, err
+}
