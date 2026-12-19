@@ -37,7 +37,7 @@ A separate Go module with the same layout as `backend/`, running on :8081. It ke
 | Method | Path | Behaviour |
 |---|---|---|
 | GET | `/healthz` | 200 `{"status":"ok"}`, or 503 when the storage is unavailable |
-| POST | `/payments` | body `{"account_id":1,"amount":30}`, pays a bill by calling `POST /accounts/{id}/withdrawals` on the bank (`BANK_URL`, default `http://localhost:8080`; `http://backend:8080` in docker-compose). 201 with the recorded payment, 400 for a bad body, 404 when the account is unknown, 422 when the funds are short. Payments are kept in memory |
+| POST | `/payments` | body `{"account_id":1,"amount":30}`, pays a bill by calling `POST /accounts/{id}/withdrawals` on the bank (`BANK_URL`, default `http://localhost:8080`; `http://backend:8080` in docker-compose). 201 with the recorded payment, 400 for a bad body, 404 when the account is unknown, 422 when the funds are short. An optional `Idempotency-Key` header makes a retry safe: the same account and key answers 201 with the first payment without calling the bank again (concurrent requests charge once; a refused payment is not remembered). Payments and keys are kept in memory |
 
 The bank client lives in `internal/repository` behind the `Bank` interface declared by the service.
 

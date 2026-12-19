@@ -22,6 +22,15 @@ func (f fakeRepo) SavePayment(_ context.Context, p domain.Payment) (domain.Payme
 	return p, nil
 }
 
+func (f fakeRepo) SavePaymentWithKey(_ context.Context, p domain.Payment, _ string) (domain.Payment, error) {
+	p.ID = 1
+	return p, nil
+}
+
+func (f fakeRepo) FindPaymentByKey(context.Context, int64, string) (domain.Payment, bool, error) {
+	return domain.Payment{}, false, nil
+}
+
 type fakeBank struct{ err error }
 
 func (f fakeBank) Withdraw(context.Context, int64, int64) error { return f.err }

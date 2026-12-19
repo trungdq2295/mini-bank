@@ -12,10 +12,16 @@ import (
 type Repository struct {
 	mu       sync.Mutex
 	payments []domain.Payment
+	keys     map[keyed]domain.Payment
+}
+
+type keyed struct {
+	accountID int64
+	key       string
 }
 
 func New() *Repository {
-	return &Repository{}
+	return &Repository{keys: map[keyed]domain.Payment{}}
 }
 
 func (s *Repository) Ping(ctx context.Context) error {
@@ -29,4 +35,24 @@ func (s *Repository) SavePayment(_ context.Context, p domain.Payment) (domain.Pa
 	p.ID = int64(len(s.payments) + 1)
 	s.payments = append(s.payments, p)
 	return p, nil
+}
+
+// SavePaymentWithKey records the payment and remembers it under the account and idempotency key.
+func (s *Repository) SavePaymentWithKey(ctx context.Context, p domain.Payment, key string) (domain.Payment, error) {
+	p, err := s.SavePayment(ctx, p)
+	if err != nil {
+		return p, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.keys[keyed{p.AccountID, key}] = p
+	return p, nil
+}
+
+// FindPaymentByKey returns the payment remembered for the account and key.
+func (s *Repository) FindPaymentByKey(_ context.Context, accountID int64, key string) (domain.Payment, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.keys[keyed{accountID, key}]
+	return p, ok, nil
 }
