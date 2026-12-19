@@ -50,7 +50,8 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	sc.Step(`^(\w+) deposits ₫(-?[\d,.]+)$`, w.deposits)
 	sc.Step(`^(\w+) withdraws ₫(-?[\d,.]+)$`, w.withdraws)
 	sc.Step(`^(\w+)'s balance is ₫(-?[\d,]+)$`, w.balanceIs)
-	sc.Step(`^the (deposit|withdrawal) is refused$`, w.lastRefused)
+	sc.Step(`^(\w+) pays a bill of ₫(-?[\d,.]+)$`, w.paysBill)
+	sc.Step(`^the (deposit|withdrawal|payment) is refused$`, w.lastRefused)
 	sc.Step(`^the billing service is healthy$`, w.billingHealthy)
 	sc.Step(`^every main package in "([^"]+)" is under "([^"]+)"$`, w.mainsUnder)
 	sc.Step(`^only packages under "([^"]+)" import "([^"]+)"$`, w.onlyUnderImport)
@@ -123,6 +124,26 @@ func (w *world) move(name, amount, kind string) error {
 	}
 	if status >= 500 {
 		return fmt.Errorf("POST %s: got %d %s", kind, status, body)
+	}
+	w.lastStatus = status
+	return nil
+}
+
+// The amount is sent as written, like move.
+func (w *world) paysBill(name, amount string) error {
+	if w.dry {
+		return nil
+	}
+	id, err := w.id(name)
+	if err != nil {
+		return err
+	}
+	status, body, err := w.callURL(http.MethodPost, w.billing+"/payments", fmt.Sprintf(`{"account_id":%d,"amount":%s}`, id, strings.ReplaceAll(amount, ",", "")))
+	if err != nil {
+		return err
+	}
+	if status >= 500 {
+		return fmt.Errorf("POST billing /payments: got %d %s", status, body)
 	}
 	w.lastStatus = status
 	return nil
