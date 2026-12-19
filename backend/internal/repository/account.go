@@ -78,3 +78,18 @@ func (s *Repository) Deposit(ctx context.Context, id, amount int64) (domain.Acco
 	}
 	return a, err
 }
+
+// Withdraw subtracts amount (whole VND, > 0) from the account in one statement, so the balance never goes below 0.
+func (s *Repository) Withdraw(ctx context.Context, id, amount int64) (domain.Account, error) {
+	var a domain.Account
+	err := s.pool.QueryRow(ctx,
+		`UPDATE accounts SET balance = balance - $2 WHERE id = $1 AND balance >= $2 RETURNING id, owner, balance`, id, amount,
+	).Scan(&a.ID, &a.Owner, &a.Balance)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if _, gerr := s.GetAccount(ctx, id); gerr != nil {
+			return domain.Account{}, gerr
+		}
+		return domain.Account{}, domain.ErrInsufficientFunds
+	}
+	return a, err
+}
