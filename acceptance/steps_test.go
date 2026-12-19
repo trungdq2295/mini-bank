@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -47,6 +49,9 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	sc.Step(`^(\w+) deposits ₫(-?[\d,.]+)$`, w.deposits)
 	sc.Step(`^(\w+)'s balance is ₫(-?[\d,]+)$`, w.balanceIs)
 	sc.Step(`^the deposit is refused$`, w.lastRefused)
+	sc.Step(`^every main package in "([^"]+)" is under "([^"]+)"$`, w.mainsUnder)
+	sc.Step(`^only packages under "([^"]+)" import "([^"]+)"$`, w.onlyUnderImport)
+	sc.Step(`^package "([^"]+)" imports only the standard library$`, w.importsOnlyStd)
 }
 
 // world is the state of one scenario. With dry set, every step only checks that it exists.
@@ -179,4 +184,145 @@ func parseVND(s string) (int64, error) {
 		return 0, fmt.Errorf("₫%s is not a whole amount", s)
 	}
 	return n, nil
+}
+
+type goPackage struct {
+	dir     string // relative to the repo root, slash separated
+	name    string
+	imports []string
+}
+
+// packages lists the non-test Go packages of the module that contains dir (relative to the repo root).
+func packages(dir string) ([]goPackage, error) {
+	root, err := filepath.Abs("..")
+	if err != nil {
+		return nil, err
+	}
+	mod := filepath.Join(root, filepath.FromSlash(dir))
+	for {
+		if _, err := os.Stat(filepath.Join(mod, "go.mod")); err == nil {
+			break
+		}
+		if mod == root || mod == filepath.Dir(mod) {
+			return nil, fmt.Errorf("no go.mod in %q or above it", dir)
+		}
+		mod = filepath.Dir(mod)
+	}
+	cmd := exec.Command("go", "list", "-e", "-f", "{{.Dir}}|{{.Name}}|{{join .Imports \",\"}}", "./...")
+	cmd.Dir = mod
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("go list in %s: %w", mod, err)
+	}
+	var pkgs []goPackage
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		parts := strings.SplitN(line, "|", 3)
+		if len(parts) != 3 {
+			continue
+		}
+		rel, err := filepath.Rel(root, parts[0])
+		if err != nil {
+			return nil, err
+		}
+		p := goPackage{dir: filepath.ToSlash(rel), name: parts[1]}
+		if parts[2] != "" {
+			p.imports = strings.Split(parts[2], ",")
+		}
+		pkgs = append(pkgs, p)
+	}
+	return pkgs, nil
+}
+
+func under(dir, parent string) bool {
+	return dir == parent || strings.HasPrefix(dir, parent+"/")
+}
+
+func (w *world) mainsUnder(dir, parent string) error {
+	if w.dry {
+		return nil
+	}
+	pkgs, err := packages(dir)
+	if err != nil {
+		return err
+	}
+	var found int
+	var outside []string
+	for _, p := range pkgs {
+		if p.name != "main" || !under(p.dir, dir) {
+			continue
+		}
+		found++
+		if !under(p.dir, parent) {
+			outside = append(outside, p.dir)
+		}
+	}
+	if found == 0 {
+		return fmt.Errorf("no main package in %s", dir)
+	}
+	if len(outside) > 0 {
+		return fmt.Errorf("main packages outside %s: %s", parent, strings.Join(outside, ", "))
+	}
+	return nil
+}
+
+// The import path matches itself and its subpackages, so "github.com/jackc/pgx/v5" covers pgxpool too.
+func (w *world) onlyUnderImport(parent, path string) error {
+	if w.dry {
+		return nil
+	}
+	pkgs, err := packages(parent)
+	if err != nil {
+		return err
+	}
+	var exists bool
+	var outside []string
+	for _, p := range pkgs {
+		if under(p.dir, parent) {
+			exists = true
+			continue
+		}
+		for _, imp := range p.imports {
+			if under(imp, path) {
+				outside = append(outside, p.dir+" imports "+imp)
+			}
+		}
+	}
+	if !exists {
+		return fmt.Errorf("no Go package under %s", parent)
+	}
+	if len(outside) > 0 {
+		return fmt.Errorf("outside %s: %s", parent, strings.Join(outside, "; "))
+	}
+	return nil
+}
+
+// Covers the package and every package below it. Standard library paths have no dot in their first element.
+func (w *world) importsOnlyStd(dir string) error {
+	if w.dry {
+		return nil
+	}
+	pkgs, err := packages(dir)
+	if err != nil {
+		return err
+	}
+	var exists bool
+	var bad []string
+	for _, p := range pkgs {
+		if !under(p.dir, dir) {
+			continue
+		}
+		exists = true
+		for _, imp := range p.imports {
+			if first, _, _ := strings.Cut(imp, "/"); strings.Contains(first, ".") {
+				bad = append(bad, p.dir+" imports "+imp)
+			}
+		}
+	}
+	if !exists {
+		return fmt.Errorf("no Go package under %s", dir)
+	}
+	if len(bad) > 0 {
+		return fmt.Errorf("not standard library: %s", strings.Join(bad, "; "))
+	}
+	return nil
 }
