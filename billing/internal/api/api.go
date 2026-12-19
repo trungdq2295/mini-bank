@@ -21,7 +21,7 @@ func NewHandler(svc *service.Service) http.Handler {
 
 func (h *handler) healthz(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.Ping(r.Context()); err != nil {
-		slog.Error("healthz: database ping failed", "err", err)
+		slog.Error("healthz: storage ping failed", "err", err)
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
 		return
 	}
