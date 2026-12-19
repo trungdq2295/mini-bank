@@ -32,7 +32,14 @@ Errors are always `{"error":"..."}`.
 
 ## Billing (`billing/`)
 
-A separate Go module with the same layout as `backend/`, running on :8081. It keeps its data behind a storage interface defined in the service layer, with an in-memory implementation in `internal/repository` wired in by `cmd/server`; it has no database and never reads the bank's tables. For now it only serves `GET /healthz` (200 `{"status":"ok"}`, or 503 when the storage is unavailable).
+A separate Go module with the same layout as `backend/`, running on :8081. It keeps its data behind a storage interface defined in the service layer, with an in-memory implementation in `internal/repository` wired in by `cmd/server`; it has no database and never reads the bank's tables. It serves:
+
+| Method | Path | Behaviour |
+|---|---|---|
+| GET | `/healthz` | 200 `{"status":"ok"}`, or 503 when the storage is unavailable |
+| POST | `/payments` | body `{"account_id":1,"amount":30}`, pays a bill by calling `POST /accounts/{id}/withdrawals` on the bank (`BANK_URL`, default `http://localhost:8080`; `http://backend:8080` in docker-compose). 201 with the recorded payment, 400 for a bad body, 404 when the account is unknown, 422 when the funds are short. Payments are kept in memory |
+
+The bank client lives in `internal/repository` behind the `Bank` interface declared by the service.
 
 ## Money
 

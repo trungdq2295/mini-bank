@@ -16,8 +16,13 @@ func main() {
 		port = "8081"
 	}
 
+	bankURL := os.Getenv("BANK_URL")
+	if bankURL == "" {
+		bankURL = "http://localhost:8080"
+	}
+
 	slog.Info("listening", "port", port)
-	if err := http.ListenAndServe(":"+port, api.NewHandler(service.New(repository.New()))); err != nil {
+	if err := http.ListenAndServe(":"+port, api.NewHandler(service.New(repository.New(), repository.NewBank(bankURL)))); err != nil {
 		slog.Error("server stopped", "err", err)
 		os.Exit(1)
 	}
