@@ -47,8 +47,9 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	}
 	sc.Step(`^a customer "([^"]+)" with balance ₫(-?[\d,]+)$`, w.customerWithBalance)
 	sc.Step(`^(\w+) deposits ₫(-?[\d,.]+)$`, w.deposits)
+	sc.Step(`^(\w+) withdraws ₫(-?[\d,.]+)$`, w.withdraws)
 	sc.Step(`^(\w+)'s balance is ₫(-?[\d,]+)$`, w.balanceIs)
-	sc.Step(`^the deposit is refused$`, w.lastRefused)
+	sc.Step(`^the (deposit|withdrawal) is refused$`, w.lastRefused)
 	sc.Step(`^every main package in "([^"]+)" is under "([^"]+)"$`, w.mainsUnder)
 	sc.Step(`^only packages under "([^"]+)" import "([^"]+)"$`, w.onlyUnderImport)
 	sc.Step(`^package "([^"]+)" imports only the standard library$`, w.importsOnlyStd)
@@ -96,8 +97,16 @@ func (w *world) customerWithBalance(name, balance string) error {
 	return nil
 }
 
-// The amount is sent as written, so "₫1.5" reaches the API as 1.5.
 func (w *world) deposits(name, amount string) error {
+	return w.move(name, amount, "deposits")
+}
+
+func (w *world) withdraws(name, amount string) error {
+	return w.move(name, amount, "withdrawals")
+}
+
+// The amount is sent as written, so "₫1.5" reaches the API as 1.5.
+func (w *world) move(name, amount, kind string) error {
 	if w.dry {
 		return nil
 	}
@@ -105,12 +114,12 @@ func (w *world) deposits(name, amount string) error {
 	if err != nil {
 		return err
 	}
-	status, body, err := w.call(http.MethodPost, fmt.Sprintf("/accounts/%d/deposits", id), fmt.Sprintf(`{"amount":%s}`, strings.ReplaceAll(amount, ",", "")))
+	status, body, err := w.call(http.MethodPost, fmt.Sprintf("/accounts/%d/%s", id, kind), fmt.Sprintf(`{"amount":%s}`, strings.ReplaceAll(amount, ",", "")))
 	if err != nil {
 		return err
 	}
 	if status >= 500 {
-		return fmt.Errorf("deposit: got %d %s", status, body)
+		return fmt.Errorf("POST %s: got %d %s", kind, status, body)
 	}
 	w.lastStatus = status
 	return nil
@@ -142,13 +151,13 @@ func (w *world) balanceIs(name, balance string) error {
 	return nil
 }
 
-func (w *world) lastRefused() error {
+func (w *world) lastRefused(kind string) error {
 	if w.dry {
 		return nil
 	}
 	// 404 is not a refusal: it also means the endpoint does not exist yet.
 	if w.lastStatus != http.StatusBadRequest && w.lastStatus != http.StatusUnprocessableEntity {
-		return fmt.Errorf("deposit was not refused: got %d, want 400 or 422", w.lastStatus)
+		return fmt.Errorf("%s was not refused: got %d, want 400 or 422", kind, w.lastStatus)
 	}
 	return nil
 }

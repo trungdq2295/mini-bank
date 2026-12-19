@@ -16,7 +16,8 @@ Scenario: deposit adds to the balance
 | Given a customer "NAME" with balance ₫N | Opens an account for NAME and deposits N (nothing when N is 0) |
 | When NAME deposits ₫N | Deposits N into NAME's account. A refusal is fine here, the next lines decide |
 | Then NAME's balance is ₫N | NAME's balance is exactly N |
-| Then the deposit is refused | The last deposit was rejected as invalid (400 or 422). A missing endpoint (404) does not count |
+| When NAME withdraws ₫N | Withdraws N from NAME's account (POST /accounts/ID/withdrawals with {"amount": N}). A refusal is fine here, the next lines decide |
+| Then the deposit is refused / Then the withdrawal is refused | The last deposit or withdrawal was rejected as invalid (400 or 422). A missing endpoint (404) does not count |
 | Then every main package in "DIR" is under "CMD" | Every entry point (package main) in DIR sits under CMD, and there is at least one |
 | Then only packages under "DIR" import "PATH" | No package outside DIR imports PATH or anything below it. DIR must contain a package |
 | Then package "DIR" imports only the standard library | DIR and the packages below it import nothing outside the Go standard library. DIR must exist |
