@@ -17,7 +17,7 @@ Scenario: deposit adds to the balance
 | When NAME deposits ₫N | Deposits N into NAME's account. A refusal is fine here, the next lines decide |
 | Then NAME's balance is ₫N | NAME's balance is exactly N |
 | When NAME withdraws ₫N | Withdraws N from NAME's account (POST /accounts/ID/withdrawals with {"amount": N}). A refusal is fine here, the next lines decide |
-| When NAME pays a bill of ₫N | Pays N from NAME's account through billing (POST /payments on BILLING_URL with {"account_id": NAME's bank account id, "amount": N}). A refusal is fine here, the next lines decide |
+| When NAME pays a bill of ₫N / When NAME pays a bill of ₫N with key "KEY" | Pays N from NAME's account through billing (POST /payments on BILLING_URL with {"account_id": NAME's bank account id, "amount": N}, and KEY as the Idempotency-Key header when given). A refusal is fine here, the next lines decide |
 | Then the deposit is refused / Then the withdrawal is refused / Then the payment is refused | The last deposit, withdrawal or payment was rejected as invalid (400 or 422). A missing endpoint (404) does not count |
 | Then the billing service is healthy | GET /healthz on billing (BILLING_URL, default http://localhost:8081) returns 200 within 30 s |
 | Then every main package in "DIR" is under "CMD" | Every entry point (package main) in DIR sits under CMD, and there is at least one |

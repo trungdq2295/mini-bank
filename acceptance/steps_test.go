@@ -50,7 +50,7 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	sc.Step(`^(\w+) deposits ₫(-?[\d,.]+)$`, w.deposits)
 	sc.Step(`^(\w+) withdraws ₫(-?[\d,.]+)$`, w.withdraws)
 	sc.Step(`^(\w+)'s balance is ₫(-?[\d,]+)$`, w.balanceIs)
-	sc.Step(`^(\w+) pays a bill of ₫(-?[\d,.]+)$`, w.paysBill)
+	sc.Step(`^(\w+) pays a bill of ₫(-?[\d,.]+)(?: with key "([^"]+)")?$`, w.paysBill)
 	sc.Step(`^the (deposit|withdrawal|payment) is refused$`, w.lastRefused)
 	sc.Step(`^the billing service is healthy$`, w.billingHealthy)
 	sc.Step(`^every main package in "([^"]+)" is under "([^"]+)"$`, w.mainsUnder)
@@ -129,8 +129,8 @@ func (w *world) move(name, amount, kind string) error {
 	return nil
 }
 
-// The amount is sent as written, like move.
-func (w *world) paysBill(name, amount string) error {
+// The amount is sent as written, like move. A key is sent as the Idempotency-Key header.
+func (w *world) paysBill(name, amount, key string) error {
 	if w.dry {
 		return nil
 	}
@@ -138,7 +138,11 @@ func (w *world) paysBill(name, amount string) error {
 	if err != nil {
 		return err
 	}
-	status, body, err := w.callURL(http.MethodPost, w.billing+"/payments", fmt.Sprintf(`{"account_id":%d,"amount":%s}`, id, strings.ReplaceAll(amount, ",", "")))
+	header := http.Header{}
+	if key != "" {
+		header.Set("Idempotency-Key", key)
+	}
+	status, body, err := w.callURL(http.MethodPost, w.billing+"/payments", fmt.Sprintf(`{"account_id":%d,"amount":%s}`, id, strings.ReplaceAll(amount, ",", "")), header)
 	if err != nil {
 		return err
 	}
@@ -195,13 +199,16 @@ func (w *world) id(name string) (int64, error) {
 }
 
 func (w *world) call(method, path, body string) (int, []byte, error) {
-	return w.callURL(method, w.base+path, body)
+	return w.callURL(method, w.base+path, body, nil)
 }
 
-func (w *world) callURL(method, url, body string) (int, []byte, error) {
+func (w *world) callURL(method, url, body string, header http.Header) (int, []byte, error) {
 	req, err := http.NewRequest(method, url, bytes.NewBufferString(body))
 	if err != nil {
 		return 0, nil, err
+	}
+	for k, v := range header {
+		req.Header[k] = v
 	}
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
@@ -374,7 +381,7 @@ func (w *world) billingHealthy() error {
 	}
 	deadline := time.Now().Add(30 * time.Second)
 	for {
-		status, body, err := w.callURL(http.MethodGet, w.billing+"/healthz", "")
+		status, body, err := w.callURL(http.MethodGet, w.billing+"/healthz", "", nil)
 		if err == nil && status == http.StatusOK {
 			return nil
 		}
