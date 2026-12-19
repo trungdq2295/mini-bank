@@ -22,7 +22,7 @@ Endpoints:
 
 | Method | Path | Result |
 |--------|------|--------|
-| GET | `/healthz` | 200 `{"status":"ok"}`, or 503 when the database is unreachable |
+| GET | `/healthz` | 200 `{"status":"ok"}`, or 503 when the storage is unavailable |
 | POST | `/accounts` | body `{"owner":"an"}`, 201 with the new account (balance 0) |
 | GET | `/accounts/{id}` | 200 with the account, 400 for a bad id, 404 when missing |
 | POST | `/accounts/{id}/deposits` | body `{"amount":50}`, 201 with the updated account. 400 when the amount is missing, not a whole number or not above 0 (or the id is bad), 404 when the account is missing |
@@ -32,7 +32,7 @@ Errors are always `{"error":"..."}`.
 
 ## Billing (`billing/`)
 
-A separate Go module with the same layout as `backend/`, running on :8081. It uses its own `billing` database in the same Postgres (created on startup if missing) and never reads the bank's tables. For now it only serves `GET /healthz` (200 `{"status":"ok"}`, or 503 when the database is unreachable).
+A separate Go module with the same layout as `backend/`, running on :8081. It keeps its data behind a storage interface defined in the service layer, with an in-memory implementation in `internal/repository` wired in by `cmd/server`; it has no database and never reads the bank's tables. For now it only serves `GET /healthz` (200 `{"status":"ok"}`, or 503 when the storage is unavailable).
 
 ## Money
 
