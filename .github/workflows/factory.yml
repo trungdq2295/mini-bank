@@ -22,7 +22,7 @@ jobs:
       start: docker compose up -d --build --wait
       base_url: http://localhost:8080
       app_client_id: Iv23liSPHk31wDHNQPE7
-      agent: gemini
+      agent: claude
     secrets:
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
