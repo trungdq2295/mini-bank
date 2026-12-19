@@ -40,16 +40,18 @@ func TestFeatures(t *testing.T) {
 // Every phrase a ticket may use. Keep docs/acceptance.md in step with this list.
 func initializeScenario(sc *godog.ScenarioContext) {
 	w := &world{
-		base:   strings.TrimRight(os.Getenv("BASE_URL"), "/"),
-		dry:    os.Getenv("DRY_RUN") == "1",
-		ids:    map[string]int64{},
-		client: &http.Client{Timeout: 10 * time.Second},
+		base:    strings.TrimRight(os.Getenv("BASE_URL"), "/"),
+		billing: strings.TrimRight(os.Getenv("BILLING_URL"), "/"),
+		dry:     os.Getenv("DRY_RUN") == "1",
+		ids:     map[string]int64{},
+		client:  &http.Client{Timeout: 10 * time.Second},
 	}
 	sc.Step(`^a customer "([^"]+)" with balance ₫(-?[\d,]+)$`, w.customerWithBalance)
 	sc.Step(`^(\w+) deposits ₫(-?[\d,.]+)$`, w.deposits)
 	sc.Step(`^(\w+) withdraws ₫(-?[\d,.]+)$`, w.withdraws)
 	sc.Step(`^(\w+)'s balance is ₫(-?[\d,]+)$`, w.balanceIs)
 	sc.Step(`^the (deposit|withdrawal) is refused$`, w.lastRefused)
+	sc.Step(`^the billing service is healthy$`, w.billingHealthy)
 	sc.Step(`^every main package in "([^"]+)" is under "([^"]+)"$`, w.mainsUnder)
 	sc.Step(`^only packages under "([^"]+)" import "([^"]+)"$`, w.onlyUnderImport)
 	sc.Step(`^package "([^"]+)" imports only the standard library$`, w.importsOnlyStd)
@@ -58,6 +60,7 @@ func initializeScenario(sc *godog.ScenarioContext) {
 // world is the state of one scenario. With dry set, every step only checks that it exists.
 type world struct {
 	base       string
+	billing    string
 	dry        bool
 	ids        map[string]int64
 	client     *http.Client
@@ -171,7 +174,11 @@ func (w *world) id(name string) (int64, error) {
 }
 
 func (w *world) call(method, path, body string) (int, []byte, error) {
-	req, err := http.NewRequest(method, w.base+path, bytes.NewBufferString(body))
+	return w.callURL(method, w.base+path, body)
+}
+
+func (w *world) callURL(method, url, body string) (int, []byte, error) {
+	req, err := http.NewRequest(method, url, bytes.NewBufferString(body))
 	if err != nil {
 		return 0, nil, err
 	}
@@ -334,4 +341,28 @@ func (w *world) importsOnlyStd(dir string) error {
 		return fmt.Errorf("not standard library: %s", strings.Join(bad, "; "))
 	}
 	return nil
+}
+
+// Retries for 30 s: compose reports the container started before the server listens.
+func (w *world) billingHealthy() error {
+	if w.dry {
+		return nil
+	}
+	if w.billing == "" {
+		return fmt.Errorf("BILLING_URL is not set")
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		status, body, err := w.callURL(http.MethodGet, w.billing+"/healthz", "")
+		if err == nil && status == http.StatusOK {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			if err != nil {
+				return fmt.Errorf("billing /healthz: %w", err)
+			}
+			return fmt.Errorf("billing /healthz: got %d %s", status, body)
+		}
+		time.Sleep(time.Second)
+	}
 }
