@@ -146,3 +146,41 @@ func TestGetAccountNotFound(t *testing.T) {
 		t.Fatalf("got %d %v, want 404 with error", status, body)
 	}
 }
+
+func TestDeposit(t *testing.T) {
+	srv := newTestServer(t)
+	do(t, srv, http.MethodPost, "/accounts", `{"owner":"an"}`)
+
+	for _, want := range []float64{100, 150} {
+		amount := "100"
+		if want == 150 {
+			amount = "50"
+		}
+		status, body := do(t, srv, http.MethodPost, "/accounts/1/deposits", `{"amount":`+amount+`}`)
+		if status != http.StatusCreated || body["balance"] != want {
+			t.Fatalf("got %d %v, want 201 balance %v", status, body, want)
+		}
+	}
+	_, body := do(t, srv, http.MethodGet, "/accounts/1", "")
+	if body["balance"] != float64(150) {
+		t.Fatalf("balance = %v, want 150", body["balance"])
+	}
+}
+
+func TestDepositInvalid(t *testing.T) {
+	srv := newTestServer(t)
+	do(t, srv, http.MethodPost, "/accounts", `{"owner":"an"}`)
+
+	for _, body := range []string{`{"amount":0}`, `{"amount":-5}`, `{"amount":1.5}`, `{}`, `nope`} {
+		if status, _ := do(t, srv, http.MethodPost, "/accounts/1/deposits", body); status != http.StatusBadRequest {
+			t.Fatalf("%s: got %d, want 400", body, status)
+		}
+	}
+}
+
+func TestDepositNotFound(t *testing.T) {
+	srv := newTestServer(t)
+	if status, _ := do(t, srv, http.MethodPost, "/accounts/99/deposits", `{"amount":100}`); status != http.StatusNotFound {
+		t.Fatalf("got %d, want 404", status)
+	}
+}
