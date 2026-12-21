@@ -1,0 +1,114 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      fault:
+        description: Break the deployed stack on purpose to test the alert path
+        type: choice
+        options: [none, billing-no-bank]
+        default: none
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    env:
+      KIND_VERSION: v0.33.0
+      KIND_SHA256: aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
+      KUBECTL_VERSION: v1.37.0
+      KUBECTL_SHA256: 6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f
+      NODE_IMAGE: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: acceptance/go.mod
+          cache-dependency-path: acceptance/go.sum
+
+      - name: Install kind and kubectl
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSLo "$RUNNER_TEMP/bin/kind" "https://github.com/kubernetes-sigs/kind/releases/download/$KIND_VERSION/kind-linux-amd64"
+          curl -fsSLo "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl"
+          echo "$KIND_SHA256  $RUNNER_TEMP/bin/kind" | sha256sum -c -
+          echo "$KUBECTL_SHA256  $RUNNER_TEMP/bin/kubectl" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/kind" "$RUNNER_TEMP/bin/kubectl"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Create the cluster
+        run: kind create cluster --image "$NODE_IMAGE" --wait 120s
+
+      - name: Build and load images
+        run: |
+          docker build -t minibank-backend:local backend
+          docker build -t minibank-billing:local billing
+          kind load docker-image minibank-backend:local minibank-billing:local
+
+      - name: Deploy
+        run: |
+          kubectl apply -f deploy/k8s/
+          for d in postgres backend billing; do
+            kubectl rollout status "deployment/$d" --timeout=180s
+          done
+
+      - name: Plant a fault
+        if: inputs.fault == 'billing-no-bank'
+        run: |
+          kubectl set env deployment/billing BANK_URL=http://nowhere.invalid:8080
+          kubectl rollout status deployment/billing --timeout=120s
+
+      - name: Smoke test
+        run: |
+          kubectl port-forward svc/backend 8080:8080 > "$RUNNER_TEMP/pf-backend.log" 2>&1 &
+          kubectl port-forward svc/billing 8081:8081 > "$RUNNER_TEMP/pf-billing.log" 2>&1 &
+          for _ in $(seq 30); do
+            curl -fs http://localhost:8080/healthz > /dev/null && curl -fs http://localhost:8081/healthz > /dev/null && break
+            sleep 1
+          done
+          BASE_URL=http://localhost:8080 acceptance/run.sh acceptance/smoke.feature 2>&1 | tee "$RUNNER_TEMP/smoke.log"
+
+      - name: Open an alert issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAULT: ${{ inputs.fault || 'none' }}
+        run: |
+          body="$RUNNER_TEMP/alert.md"
+          {
+            echo "The deploy of ${GITHUB_SHA::7} failed. [Run]($RUN_URL). Planted fault: $FAULT."
+            echo
+            echo "Runbook: [docs/runbook.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/runbook.md)"
+            if [ -s "$RUNNER_TEMP/smoke.log" ]; then
+              echo
+              echo "## Smoke test"
+              echo '```text'
+              grep -vE '^(=== RUN|PASS$|FAIL$|ok |go: downloading )' "$RUNNER_TEMP/smoke.log" | tail -n 60
+              echo '```'
+            fi
+            echo
+            echo "## Pods"
+            echo '```text'
+            kubectl get pods -o wide 2>&1 || true
+            echo '```'
+            for d in backend billing; do
+              echo
+              echo "## Logs: $d"
+              echo '```text'
+              kubectl logs "deployment/$d" --tail=40 2>&1 || true
+              echo '```'
+            done
+          } > "$body"
+          gh issue create -R "$GITHUB_REPOSITORY" --label alert --title "Deploy alert: ${GITHUB_SHA::7} failed" --body-file "$body"
